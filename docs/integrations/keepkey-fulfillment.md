@@ -2,8 +2,8 @@
 
 Status: **implemented, sandbox-verified.** The server-side fulfillment layer (client +
 API routes + webhook) is built and tested end-to-end against the KeepKey sandbox. It
-runs in **test mode by default** (`KEEPKEY_DROPSHIP_MODE` in `src/lib/config.ts`) — no real
-orders, credit, or shipments until that flips to `live`. The customer-facing **checkout is now built**
+runs in **live mode** (`KEEPKEY_DROPSHIP_MODE = "live"` in `src/lib/config.ts`): orders are
+real, draw credit and ship. Set it to `"test"` to use the sandbox. The customer-facing **checkout is now built**
 (USDC on Base, `/store/[slug]/checkout`, real payment gated to live mode) — see
 `docs/features/store-checkout.md`.
 
@@ -183,16 +183,16 @@ Use the `kk_ds_test_…` token against the same base URL. Every write is flagged
 Set real values in Vercel env / `.env.local`; they are gitignored and never committed.
 
 **Mode is not an env var.** `test` vs `live` is set in code at `src/lib/config.ts`
-(`KEEPKEY_DROPSHIP_MODE`, read via `isSandbox()`). To go live, change it there and ship —
-no Vercel change flips it.
+(`KEEPKEY_DROPSHIP_MODE`, read via `isSandbox()`); it is currently `"live"`. To switch,
+change it there and ship — no Vercel change flips it.
 
 ## Going live (checklist)
 
 1. ✅ Checkout + payment built (`/store/[slug]/checkout` → `POST /api/store/checkout`, USDC
    on Base). Set `NEXT_PUBLIC_STORE_CHECKOUT_ADDRESS` (the store wallet) before going live.
 2. Set `KEEPKEY_DROPSHIP_LIVE_TOKEN`, `KEEPKEY_DROPSHIP_WEBHOOK_SECRET`,
-   `KEEPKEY_DROPSHIP_INTERNAL_SECRET` in Vercel, then set `KEEPKEY_DROPSHIP_MODE = "live"` in
-   `src/lib/config.ts` and ship. Orders then use the real SKU `KK-HW-001` (not `KK-TEST-001`);
+   `KEEPKEY_DROPSHIP_INTERNAL_SECRET` in Vercel. `KEEPKEY_DROPSHIP_MODE` is already `"live"` in
+   `src/lib/config.ts`. Orders then use the real SKU `KK-HW-001` (not `KK-TEST-001`);
    the color finish rides along in `notes`.
 3. Do one **recommended first live order** (1× `KK-HW-001` to a real address via the
    internal-secret gate), confirm `sandbox:false` + a non-null `settlement`, verify the

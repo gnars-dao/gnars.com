@@ -59,7 +59,6 @@ Create a `.env.local` in the repo root. See `env.example` for the full list; the
 
 ```bash
 NEXT_PUBLIC_THIRDWEB_CLIENT_ID=   # required (login + writes)
-NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID= # required (WalletConnect)
 NEXT_PUBLIC_BASE_RPC_URL=         # optional (defaults to a public Base RPC)
 NEXT_PUBLIC_GOLDSKY_PROJECT_ID=   # optional (public default baked in)
 ALCHEMY_API_KEY=                  # optional (powers /api/alchemy)
@@ -157,7 +156,7 @@ src/
 
 - Vercel recommended (Next.js 16, App Router)
 - Set the same env variables in your Vercel project
-- Ensure `NEXT_PUBLIC_THIRDWEB_CLIENT_ID` and `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` are set
+- Ensure `NEXT_PUBLIC_THIRDWEB_CLIENT_ID` is set
 
 ## Acknowledgements
 

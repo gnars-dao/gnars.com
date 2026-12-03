@@ -14,10 +14,10 @@ are configured; implementing the payment gate does not activate fulfillment.
 `GET /api/store/checkout` returns `{ ready, sandbox }`. Before a new live payment, the
 client requires `ready: true`. The server independently checks readiness during checkout.
 
-| Mode    | Required configuration                                                                                                  |
-| ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Sandbox | `KEEPKEY_DROPSHIP_MODE=test`, `KEEPKEY_DROPSHIP_TEST_TOKEN`                                                             |
-| Live    | `KEEPKEY_DROPSHIP_MODE=live`, `KEEPKEY_DROPSHIP_LIVE_TOKEN`, configured checkout recipient, reachable migrated Postgres |
+| Mode    | Required configuration                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sandbox | `KEEPKEY_DROPSHIP_MODE = "test"` (config.ts), `KEEPKEY_DROPSHIP_TEST_TOKEN`                                                                      |
+| Live    | `KEEPKEY_DROPSHIP_MODE = "live"` (config.ts, current), `KEEPKEY_DROPSHIP_LIVE_TOKEN`, configured checkout recipient, reachable migrated Postgres |
 
 Live payment storage uses the first configured URL in this order:
 `ROUNDS_DATABASE_URL`, `DATABASE_PUBLIC_URL`, `DATABASE_URL`. A configured URL alone

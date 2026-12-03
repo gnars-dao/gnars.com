@@ -104,14 +104,12 @@ NEXT_PUBLIC_BASE_URL
 
 # RPC / chain
 ALCHEMY_API_KEY
-NEXT_PUBLIC_ALCHEMY_API_KEY
 NEXT_PUBLIC_BASE_RPC_URL
 BASE_RPC
-BASESCAN_API_KEY
+ETHERSCAN_API_KEY
 
 # Web3 auth (required for login + writes)
 NEXT_PUBLIC_THIRDWEB_CLIENT_ID
-NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
 
 # Subgraph / data
 NEXT_PUBLIC_GOLDSKY_PROJECT_ID
@@ -123,9 +121,6 @@ COINGECKO_API_KEY
 PINATA_JWT
 NEYNAR_API_KEY
 # (ZEROX_API_KEY retired: /swap quotes through SwapsPro, keyless — docs/integrations/swap.md)
-
-# Optional
-USDC_BASE
 ```
 
 Secrets never go in client code. `NEXT_PUBLIC_*` is public by definition.

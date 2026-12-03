@@ -36,10 +36,10 @@ const FARCASTER_TV_CACHE_KEY = "farcaster-tv-aggregator:v2";
 
 const LRU_MAX_ENTRIES = 6;
 
-// RPC client - prefer server-side ALCHEMY_API_KEY, fallback to NEXT_PUBLIC_ for compatibility.
+// RPC client - server-side ALCHEMY_API_KEY only (never a NEXT_PUBLIC_ key).
 // The public Base RPC sits behind it: an Alchemy key over its monthly cap answers
 // every balanceOf with 429, and that was emptying the whole creator list (GNARS-23).
-const alchemyKey = process.env.ALCHEMY_API_KEY || process.env.NEXT_PUBLIC_ALCHEMY_API_KEY;
+const alchemyKey = process.env.ALCHEMY_API_KEY;
 const PUBLIC_BASE_RPC = "https://mainnet.base.org";
 
 const viemClient = createPublicClient({

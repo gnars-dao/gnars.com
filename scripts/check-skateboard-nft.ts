@@ -8,7 +8,7 @@ config({ path: resolve(process.cwd(), ".env.local") });
 const GNARS_NFT_ADDRESS = "0x880fb3cf5c6cc2d7dfc13a993e839a9411200c17";
 const erc721Abi = parseAbi(["function balanceOf(address owner) view returns (uint256)"]);
 
-const alchemyKey = process.env.ALCHEMY_API_KEY || process.env.NEXT_PUBLIC_ALCHEMY_API_KEY;
+const alchemyKey = process.env.ALCHEMY_API_KEY;
 const rpcUrl = alchemyKey
   ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`
   : "https://mainnet.base.org";
