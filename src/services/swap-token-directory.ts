@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { getCoinsTopVolume24h, setApiKey } from "@zoralabs/coins-sdk";
+import { getCoinsTopVolume24h } from "@zoralabs/coins-sdk";
 import { getAddress } from "viem";
 import { VERIFIED_BASE_STOCK_TOKENS } from "@/data/swap-stock-tokens";
 import { DAO_ADDRESSES } from "@/lib/config";
@@ -11,6 +11,7 @@ import {
   type SwapDirectoryToken,
   type SwapTokenDirectory,
 } from "@/lib/swap-token-directory";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 
 const gnars: SwapDirectoryToken = {
   address: getAddress(DAO_ADDRESSES.gnarsErc20),
@@ -25,8 +26,7 @@ const gnars: SwapDirectoryToken = {
 
 const cachedZora = unstable_cache(
   async () => {
-    const key = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-    if (key) setApiKey(key);
+    configureZoraServerSdk();
     const response = await getCoinsTopVolume24h({ count: 20 }, {
       signal: AbortSignal.timeout(8000),
     } as NonNullable<Parameters<typeof getCoinsTopVolume24h>[1]>);

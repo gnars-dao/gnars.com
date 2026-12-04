@@ -14,9 +14,7 @@ import { useState } from "react";
 import {
   createCoinCall,
   createMetadataBuilder,
-  createZoraUploaderForCreator,
   getProfile,
-  setApiKey,
   type CreateCoinArgs,
 } from "@zoralabs/coins-sdk";
 import { sendTransaction } from "thirdweb";
@@ -36,6 +34,7 @@ import { GNARS_CREATOR_COIN, PLATFORM_REFERRER } from "@/lib/config";
 import { getThirdwebClient } from "@/lib/thirdweb";
 import { ensureOnChain, waitForSuccessfulReceipt } from "@/lib/thirdweb-tx";
 import { generateVideoThumbnail } from "@/lib/video-thumbnail";
+import { createServerAuthorizedZoraUploader } from "@/lib/zora-upload";
 import { ZORA_FACTORY_ADDRESS, zoraFactoryAbi } from "@/lib/zora/factoryAbi";
 import { encodeContentPoolConfigForCreator } from "@/lib/zora/poolConfig";
 
@@ -212,15 +211,9 @@ export function useCreateCoin() {
         builder.withDescription(description);
       }
 
-      const apiKey = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-      if (!apiKey) {
-        throw new Error(
-          "NEXT_PUBLIC_ZORA_API_KEY environment variable is required for metadata upload",
-        );
-      }
-      setApiKey(apiKey);
-
-      const zoraUploader = createZoraUploaderForCreator(userAddress);
+      // The upload JWT comes from our server (wallet-signed request); no Zora
+      // key is read in the browser.
+      const zoraUploader = createServerAuthorizedZoraUploader(writer.account);
 
       const isImage = mediaFile.type.startsWith("image/");
       const isVideo = mediaFile.type.startsWith("video/");

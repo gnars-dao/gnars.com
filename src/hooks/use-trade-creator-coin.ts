@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { setApiKey, tradeCoin, type TradeParameters } from "@zoralabs/coins-sdk";
+import { tradeCoin, type TradeParameters } from "@zoralabs/coins-sdk";
 import { toast } from "sonner";
 import { base } from "thirdweb/chains";
 import { parseEther, type PublicClient, type WalletClient } from "viem";
@@ -9,21 +9,6 @@ import { useWriteAccount } from "@/hooks/use-write-account";
 import { viemAdapter } from "@/lib/builder-code-viem";
 import { getThirdwebClient } from "@/lib/thirdweb";
 import { assertSuccessfulReceipt, ensureOnChain, normalizeTxError } from "@/lib/thirdweb-tx";
-
-let isApiKeyConfigured = false;
-
-if (typeof window !== "undefined") {
-  const apiKey = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-  if (!apiKey) {
-    console.error(
-      "[use-trade-creator-coin] Missing NEXT_PUBLIC_ZORA_API_KEY environment variable - Zora creator coin trading will not work",
-    );
-    isApiKeyConfigured = false;
-  } else {
-    setApiKey(apiKey);
-    isApiKeyConfigured = true;
-  }
-}
 
 interface TradeCreatorCoinParams {
   creatorCoinAddress: string;
@@ -37,13 +22,6 @@ export function useTradeCreatorCoin() {
   const writer = useWriteAccount();
 
   const buyCreatorCoin = async ({ creatorCoinAddress, amountInEth }: TradeCreatorCoinParams) => {
-    if (!isApiKeyConfigured) {
-      const errorMsg =
-        "Zora API key not configured. Cannot process creator token trades. Please set NEXT_PUBLIC_ZORA_API_KEY.";
-      toast.error(errorMsg);
-      throw new Error(errorMsg);
-    }
-
     const client = getThirdwebClient();
     if (!client) {
       toast.error("Thirdweb client not configured");

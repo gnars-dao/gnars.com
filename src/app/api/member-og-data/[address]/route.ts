@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProfile, setApiKey } from "@zoralabs/coins-sdk";
+import { getProfile } from "@zoralabs/coins-sdk";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 import { fetchDelegators, fetchMemberOverview, fetchMemberVotes } from "@/services/members";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +12,7 @@ export async function GET(
   const { address } = await params;
 
   try {
-    // Initialize Zora API
-    if (process.env.NEXT_PUBLIC_ZORA_API_KEY) {
-      setApiKey(process.env.NEXT_PUBLIC_ZORA_API_KEY);
-    }
+    configureZoraServerSdk();
 
     // Fetch all member data in parallel
     const [zoraProfile, memberOverview, delegators, votes] = await Promise.all([

@@ -3,6 +3,7 @@ import { getCoin, getProfileCoins } from "@zoralabs/coins-sdk";
 import { GNARS_CREATOR_COIN, GNARS_ZORA_HANDLE } from "@/lib/config";
 import { mapConcurrent as runWithConcurrency } from "@/lib/server/map-concurrent";
 import { fetchGnarsPairedCoins } from "@/lib/zora-coins-subgraph";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 import { fetchDroposals } from "@/services/droposals";
 import {
   buildFarcasterSliceReport,
@@ -440,6 +441,7 @@ async function mapDroposalToTVItem(droposal: {
 
 export async function GET() {
   const startTime = Date.now();
+  configureZoraServerSdk();
   const loadedAddresses = new Set<string>();
 
   try {
@@ -540,6 +542,11 @@ export async function GET() {
             coins: farcasterData.stats.coins,
             nfts: farcasterData.stats.nfts,
           }),
+          // Set when the latest Farcaster/discovery attempt failed and the slice
+          // above is the last complete result, computed at this time (ISO).
+          farcasterStaleSince: farcasterData.stale
+            ? new Date(farcasterData.stale.since).toISOString()
+            : null,
         },
         fetchedAt: new Date().toISOString(),
         durationMs: elapsed,
@@ -547,7 +554,9 @@ export async function GET() {
       {
         headers: {
           "Cache-Control":
-            creatorResult.report.status === "ok" && farcasterData.farcaster.status === "ok"
+            creatorResult.report.status === "ok" &&
+            farcasterData.farcaster.status === "ok" &&
+            !farcasterData.stale
               ? CACHE_CONTROL_HEADER
               : "no-store",
         },

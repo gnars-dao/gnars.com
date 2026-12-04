@@ -1,23 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { getProfile, setApiKey } from "@zoralabs/coins-sdk";
+import { getProfile } from "@zoralabs/coins-sdk";
 
-// Track API key configuration status
-let isApiKeyConfigured = false;
-
-// Initialize API key
-if (typeof window !== "undefined") {
-  const apiKey = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-
-  if (!apiKey) {
-    const message =
-      "Missing NEXT_PUBLIC_ZORA_API_KEY environment variable - Zora profiles will not load";
-    console.error(`[use-zora-profile] ${message}`);
-    isApiKeyConfigured = false;
-  } else {
-    setApiKey(apiKey);
-    isApiKeyConfigured = true;
-  }
-}
+// Browser calls to the Zora SDK are keyless by design: no Zora key reaches the
+// client bundle (see src/lib/zora-server-key.ts).
 
 // Type definition for getProfile response
 export type ZoraProfile = {
@@ -54,16 +39,10 @@ export function useZoraProfile(address: string | undefined) {
     queryFn: async () => {
       if (!address) return null;
 
-      // Check API key configuration before making request
-      if (!isApiKeyConfigured) {
-        console.error("[use-zora-profile] Cannot fetch profile - Zora API key not configured");
-        return null;
-      }
-
       const response = await getProfile({ identifier: address });
       return response.data?.profile ?? null;
     },
-    enabled: !!address && isApiKeyConfigured,
+    enabled: !!address,
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes
   });

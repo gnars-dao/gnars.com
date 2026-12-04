@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createTradeCall, setApiKey, type TradeParameters } from "@zoralabs/coins-sdk";
+import { createTradeCall, type TradeParameters } from "@zoralabs/coins-sdk";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { FormProvider, useForm } from "react-hook-form";
 import { Address, formatEther, parseEther } from "viem";
@@ -70,12 +70,6 @@ export function CoinProposalWizard() {
       const slippagePercent = parseFloat(data.slippage);
       if (isNaN(slippagePercent) || slippagePercent < 0 || slippagePercent > 100) {
         throw new Error("Please enter a valid slippage percentage (0-100)");
-      }
-
-      // Set Zora API key if available
-      const apiKey = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-      if (apiKey) {
-        setApiKey(apiKey);
       }
 
       // Build trade parameters for SDK

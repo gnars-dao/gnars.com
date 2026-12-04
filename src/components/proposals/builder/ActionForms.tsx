@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
-import { createTradeCall, setApiKey, type TradeParameters } from "@zoralabs/coins-sdk";
+import { createTradeCall, type TradeParameters } from "@zoralabs/coins-sdk";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import { Address, formatEther, parseEther } from "viem";
@@ -127,12 +127,6 @@ export function ActionForms({
       if (!tx.coinAddress) throw new Error("Coin address is required");
       if (!tx.ethAmount) throw new Error("ETH amount is required");
       if (!tx.slippage) throw new Error("Slippage is required");
-
-      // Set Zora API key
-      const apiKey = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-      if (apiKey) {
-        setApiKey(apiKey);
-      }
 
       // Build trade parameters
       const tradeParameters: TradeParameters = {

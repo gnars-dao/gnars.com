@@ -28,7 +28,7 @@
  */
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { createTradeCall, setApiKey, tradeCoin, type TradeParameters } from "@zoralabs/coins-sdk";
+import { createTradeCall, tradeCoin, type TradeParameters } from "@zoralabs/coins-sdk";
 import { toast } from "sonner";
 import { getContract, sendBatchTransaction, sendTransaction } from "thirdweb";
 import { base } from "thirdweb/chains";
@@ -63,11 +63,6 @@ import {
 } from "@/lib/thirdweb-tx";
 import { depositCall } from "@/lib/upgrader-calls";
 import { stripPermitFromRouterCall } from "@/lib/zora-router-call";
-
-if (typeof window !== "undefined") {
-  const key = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-  if (key) setApiKey(key);
-}
 
 export interface CoinToMigrate {
   address: Address;

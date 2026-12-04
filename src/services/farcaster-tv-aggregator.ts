@@ -6,6 +6,7 @@ import { createPublicClient, fallback, http, parseAbi } from "viem";
 import { base } from "viem/chains";
 import { DAO_ADDRESSES, GNARS_CREATOR_ALLOWLIST } from "@/lib/config";
 import { subgraphQuery } from "@/lib/subgraph";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 import {
   fetchFarcasterProfilesByAddress,
   fetchFarcasterProfilesByAddressUncached,
@@ -31,10 +32,14 @@ const MAX_FARCASTER_HOLDINGS_PER_USER = 6;
 const MAX_FARCASTER_USERS = 40;
 
 const CACHE_REVALIDATE_SECONDS = 60 * 15;
-// v2: the qualified-creators entry now carries its discovery verdict.
-const FARCASTER_TV_CACHE_KEY = "farcaster-tv-aggregator:v2";
-
-const LRU_MAX_ENTRIES = 6;
+/**
+ * How long a failed result holds back new attempts. Short on purpose: long
+ * enough that an outage does not turn every request into a fresh burst of
+ * Zora/Neynar/subgraph reads, short enough that recovery shows up within a minute.
+ */
+const FAILURE_HOLD_SECONDS = 60;
+// v3: entries carry `fetchedAt`, and only complete results are ever stored.
+const FARCASTER_TV_CACHE_KEY = "farcaster-tv-aggregator:v3";
 
 // RPC client - server-side ALCHEMY_API_KEY only (never a NEXT_PUBLIC_ key).
 // The public Base RPC sits behind it: an Alchemy key over its monthly cap answers
@@ -246,7 +251,14 @@ export interface FarcasterTVData {
   /** Read this before trusting `stats`. */
   farcaster: FarcasterSliceState;
   durationMs: number;
-  cache: { source: "lru" | "next" };
+  /** When this result was computed (epoch ms). */
+  fetchedAt: number;
+  cache: { source: "memory" | "next" };
+  /**
+   * Set when the latest attempt failed and this is the last complete result
+   * instead. Never cache it downstream: it is served only until a retry works.
+   */
+  stale: { since: number } | null;
 }
 
 interface CandidateCreator {
@@ -314,45 +326,113 @@ interface FarcasterCreatorMatch {
   profile: FarcasterProfile;
 }
 
-type FarcasterTVPayload = Omit<FarcasterTVData, "cache">;
+type FarcasterTVPayload = Omit<FarcasterTVData, "cache" | "stale">;
 
-class LruCache<T> {
-  private readonly maxEntries: number;
-  private readonly ttlMs: number;
-  private readonly store = new Map<string, { value: T; expiresAt: number }>();
-
-  constructor(options: { maxEntries: number; ttlMs: number }) {
-    this.maxEntries = options.maxEntries;
-    this.ttlMs = options.ttlMs;
-  }
-
-  get(key: string): T | null {
-    const entry = this.store.get(key);
-    if (!entry) return null;
-    if (Date.now() > entry.expiresAt) {
-      this.store.delete(key);
-      return null;
-    }
-    this.store.delete(key);
-    this.store.set(key, entry);
-    return entry.value;
-  }
-
-  set(key: string, value: T): void {
-    if (this.store.has(key)) {
-      this.store.delete(key);
-    }
-    this.store.set(key, { value, expiresAt: Date.now() + this.ttlMs });
-    if (this.store.size <= this.maxEntries) return;
-    const oldest = this.store.keys().next().value;
-    if (oldest) this.store.delete(oldest);
+/**
+ * Thrown from inside an `unstable_cache` callback so an incomplete result is
+ * never stored there. Next does not cache a callback that throws, and when a
+ * background revalidation throws it keeps serving the previous (complete) entry.
+ */
+class IncompleteResult<T> extends Error {
+  constructor(readonly payload: T) {
+    super("Incomplete result: not cached");
+    this.name = "IncompleteResult";
   }
 }
 
-const farcasterTvLru = new LruCache<FarcasterTVPayload>({
-  maxEntries: LRU_MAX_ENTRIES,
-  ttlMs: CACHE_REVALIDATE_SECONDS * 1000,
-});
+async function unwrapIncomplete<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch (err) {
+    if (err instanceof IncompleteResult) return err.payload as T;
+    throw err;
+  }
+}
+
+export interface TimedResult<T> {
+  value: T;
+  /** When the value was computed (epoch ms) — may be older than the load call. */
+  fetchedAt: number;
+}
+
+export interface ServedResult<T> {
+  value: T;
+  /** Set when `value` is the last complete result, served because the latest attempt failed. */
+  staleSince: number | null;
+  source: "memory" | "load";
+}
+
+/**
+ * In-memory policy for one expensive aggregate:
+ * - a complete result is reused until `okTtlMs` after it was computed;
+ * - a failed attempt (incomplete result, an entry older than `okTtlMs`, or a
+ *   throw) holds back new attempts for `failureTtlMs` only;
+ * - while failing, the last complete result is served, marked stale. Without
+ *   one, the incomplete result is served as is — it carries its own failure
+ *   verdict, never a zero. A throw with no complete result to fall back on
+ *   propagates.
+ * Concurrent callers share one in-flight load.
+ */
+export function createResultCache<T>(options: {
+  okTtlMs: number;
+  failureTtlMs: number;
+  isComplete: (value: T) => boolean;
+  now?: () => number;
+}) {
+  const now = options.now ?? Date.now;
+  let fresh: { value: T; expiresAt: number } | null = null;
+  let lastGood: TimedResult<T> | null = null;
+  let lastIncomplete: T | null = null;
+  let holdUntil = 0;
+  let inflight: Promise<ServedResult<T>> | null = null;
+
+  const fallback = (source: ServedResult<T>["source"]): ServedResult<T> | null => {
+    if (lastGood) return { value: lastGood.value, staleSince: lastGood.fetchedAt, source };
+    if (lastIncomplete !== null) return { value: lastIncomplete, staleSince: null, source };
+    return null;
+  };
+
+  const record = (result: TimedResult<T>): ServedResult<T> => {
+    const t = now();
+    const complete = options.isComplete(result.value);
+    if (complete && (!lastGood || result.fetchedAt >= lastGood.fetchedAt)) lastGood = result;
+    if (complete && t - result.fetchedAt < options.okTtlMs) {
+      fresh = { value: result.value, expiresAt: result.fetchedAt + options.okTtlMs };
+      lastIncomplete = null;
+      holdUntil = 0;
+      return { value: result.value, staleSince: null, source: "load" };
+    }
+    fresh = null;
+    lastIncomplete = complete ? null : result.value;
+    holdUntil = t + options.failureTtlMs;
+    return fallback("load")!;
+  };
+
+  return {
+    async get(load: () => Promise<TimedResult<T>>): Promise<ServedResult<T>> {
+      const t = now();
+      if (fresh && t < fresh.expiresAt) {
+        return { value: fresh.value, staleSince: null, source: "memory" };
+      }
+      if (t < holdUntil) {
+        const held = fallback("memory");
+        if (held) return held;
+      }
+      if (inflight) return inflight;
+      inflight = load()
+        .then(record, (err: unknown) => {
+          if (!lastGood) throw err;
+          fresh = null;
+          holdUntil = now() + options.failureTtlMs;
+          return fallback("load")!;
+        })
+        .finally(() => {
+          inflight = null;
+        });
+      return inflight;
+    },
+  };
+}
 
 /**
  * Run promises with a concurrency limit.
@@ -651,6 +731,8 @@ type QualifiedCreatorsResult = {
 };
 
 async function fetchQualifiedCreators(): Promise<QualifiedCreatorsResult> {
+  // Keyless, the anonymous Zora quota runs out mid-discovery ("api key over rate limit").
+  configureZoraServerSdk();
   const holes: DiscoveryHoles = {
     failedSources: [],
     sourcesAsked: 0,
@@ -1043,12 +1125,40 @@ async function fetchFarcasterHoldings(
 /**
  * Cached qualified creators list — exported so the feed route can start
  * fetchCreatorContent in parallel with Farcaster holdings.
+ * Only a complete discovery is stored for 15 minutes (see createResultCache).
  */
-const getQualifiedCreatorsResult = unstable_cache(
-  fetchQualifiedCreators,
+const getCachedQualifiedCreators = unstable_cache(
+  async (): Promise<TimedResult<QualifiedCreatorsResult>> => {
+    const result = { value: await fetchQualifiedCreators(), fetchedAt: Date.now() };
+    if (result.value.discovery.status !== "ok") throw new IncompleteResult(result);
+    return result;
+  },
   ["qualified-creators", FARCASTER_TV_CACHE_KEY],
   { revalidate: CACHE_REVALIDATE_SECONDS, tags: ["farcaster-tv-aggregator"] },
 );
+
+const qualifiedCreatorsCache = createResultCache<QualifiedCreatorsResult>({
+  okTtlMs: CACHE_REVALIDATE_SECONDS * 1000,
+  failureTtlMs: FAILURE_HOLD_SECONDS * 1000,
+  isComplete: (result) => result.discovery.status === "ok",
+});
+
+async function getQualifiedCreatorsResult(): Promise<QualifiedCreatorsResult> {
+  const served = await qualifiedCreatorsCache.get(() =>
+    unwrapIncomplete(getCachedQualifiedCreators),
+  );
+  if (served.staleSince === null) return served.value;
+  // The last complete list, not today's: say so, so nothing downstream stores
+  // it as a fresh, complete answer.
+  return {
+    creators: served.value.creators,
+    discovery: {
+      status: "incomplete",
+      reason: `Creator discovery failed; using the last complete list from ${new Date(served.staleSince).toISOString()}`,
+      unresolvedWallets: 0,
+    },
+  };
+}
 
 export async function getQualifiedCreators(): Promise<QualifiedCreator[]> {
   return (await getQualifiedCreatorsResult()).creators;
@@ -1056,47 +1166,67 @@ export async function getQualifiedCreators(): Promise<QualifiedCreator[]> {
 
 const getCachedFarcasterTVPayload = unstable_cache(
   async (): Promise<FarcasterTVPayload> => {
-    const start = Date.now();
-    const { creators: qualifiedCreators, discovery } = await getQualifiedCreatorsResult();
-
-    // No `assertNeynarApiKey` gate here any more, on purpose. A function
-    // returning a boolean to say whether a read is possible is the two-state
-    // shortcut that produced "Not linked" for 1050 people: it checks that the
-    // key EXISTS, never that it WORKS, and an expired key sails through it.
-    // The read path below already answers "unavailable" (with the reason) when
-    // the key is missing, and does so without issuing a request — so the gate
-    // bought nothing and cost the distinction.
-    const farcasterHoldings = await fetchFarcasterHoldings(qualifiedCreators);
-
-    const durationMs = Date.now() - start;
-
-    return {
-      qualifiedCreators,
-      items: farcasterHoldings.items,
-      stats: farcasterHoldings.stats,
-      // A healthy Neynar answer about a creator list that discovery could not
-      // build is still a guess about the creators it never found.
-      farcaster: mergeSliceStates(discovery, farcasterHoldings.farcaster),
-      durationMs,
-    };
+    const payload = await buildFarcasterTVPayload();
+    if (payload.farcaster.status !== "ok") throw new IncompleteResult(payload);
+    return payload;
   },
   ["farcaster-tv-aggregator", FARCASTER_TV_CACHE_KEY],
   { revalidate: CACHE_REVALIDATE_SECONDS, tags: ["farcaster-tv-aggregator"] },
 );
+
+async function buildFarcasterTVPayload(): Promise<FarcasterTVPayload> {
+  configureZoraServerSdk();
+  const start = Date.now();
+  const { creators: qualifiedCreators, discovery } = await getQualifiedCreatorsResult();
+
+  // No `assertNeynarApiKey` gate here any more, on purpose. A function
+  // returning a boolean to say whether a read is possible is the two-state
+  // shortcut that produced "Not linked" for 1050 people: it checks that the
+  // key EXISTS, never that it WORKS, and an expired key sails through it.
+  // The read path below already answers "unavailable" (with the reason) when
+  // the key is missing, and does so without issuing a request — so the gate
+  // bought nothing and cost the distinction.
+  const farcasterHoldings = await fetchFarcasterHoldings(qualifiedCreators);
+
+  const durationMs = Date.now() - start;
+
+  return {
+    qualifiedCreators,
+    items: farcasterHoldings.items,
+    stats: farcasterHoldings.stats,
+    // A healthy Neynar answer about a creator list that discovery could not
+    // build is still a guess about the creators it never found.
+    farcaster: mergeSliceStates(discovery, farcasterHoldings.farcaster),
+    durationMs,
+    fetchedAt: Date.now(),
+  };
+}
+
+const farcasterTvCache = createResultCache<FarcasterTVPayload>({
+  okTtlMs: CACHE_REVALIDATE_SECONDS * 1000,
+  failureTtlMs: FAILURE_HOLD_SECONDS * 1000,
+  isComplete: (payload) => payload.farcaster.status === "ok",
+});
 
 /**
  * getFarcasterTVData()
  *
  * Caching strategy:
  * - React.cache() dedupes within a single request (server-cache-react).
- * - In-memory LRU caches across warm invocations for fast repeat hits (server-cache-lru).
+ * - In-memory result cache across warm invocations (createResultCache).
  * - unstable_cache provides cross-request caching with a 15-minute revalidation window.
+ * Only a complete result is kept for 15 minutes. A failed one holds back
+ * retries for 60 s, and meanwhile the last complete result is served with
+ * `stale` set, or the failed result itself (with its verdict) when there is none.
  */
 export const getFarcasterTVData = reactCache(async (): Promise<FarcasterTVData> => {
-  const lruHit = farcasterTvLru.get(FARCASTER_TV_CACHE_KEY);
-  if (lruHit) return { ...lruHit, cache: { source: "lru" } };
-
-  const payload = await getCachedFarcasterTVPayload();
-  farcasterTvLru.set(FARCASTER_TV_CACHE_KEY, payload);
-  return { ...payload, cache: { source: "next" } };
+  const served = await farcasterTvCache.get(async () => {
+    const payload = await unwrapIncomplete(getCachedFarcasterTVPayload);
+    return { value: payload, fetchedAt: payload.fetchedAt };
+  });
+  return {
+    ...served.value,
+    cache: { source: served.source === "memory" ? "memory" : "next" },
+    stale: served.staleSince === null ? null : { since: served.staleSince },
+  };
 });

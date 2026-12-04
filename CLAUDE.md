@@ -116,7 +116,9 @@ NEXT_PUBLIC_GOLDSKY_PROJECT_ID
 NEXT_PUBLIC_ZORA_COINS_SUBGRAPH_URL
 
 # External APIs
-NEXT_PUBLIC_ZORA_API_KEY
+ZORA_API_KEY   # server-only; read via src/lib/zora-server-key.ts. Browser Zora calls are keyless;
+               # coin uploads get a JWT from POST /api/zora/upload-jwt. NEXT_PUBLIC_ZORA_API_KEY
+               # is a legacy server fallback: delete it from Vercel once ZORA_API_KEY is set.
 COINGECKO_API_KEY
 PINATA_JWT
 NEYNAR_API_KEY

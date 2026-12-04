@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
-import { getProfile, setApiKey } from "@zoralabs/coins-sdk";
+import { getProfile } from "@zoralabs/coins-sdk";
 import { isAddress, type Address } from "viem";
 import { MemberDetail } from "@/components/members/MemberDetail";
 import { redirect } from "@/i18n/navigation";
@@ -9,6 +9,7 @@ import { BASE_URL } from "@/lib/config";
 import { resolveAddressFromENS } from "@/lib/ens";
 import { MEMBERS_MINIAPP_EMBED_CONFIG } from "@/lib/miniapp-config";
 import { serverPublicClient } from "@/lib/rpc";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 import { fetchMemberOverview } from "@/services/members";
 
 export const dynamic = "force-dynamic";
@@ -136,9 +137,7 @@ interface MemberPageProps {
 async function getMemberMetadataUncached(address: string) {
   try {
     // Fetch Zora profile data
-    if (process.env.NEXT_PUBLIC_ZORA_API_KEY) {
-      setApiKey(process.env.NEXT_PUBLIC_ZORA_API_KEY);
-    }
+    configureZoraServerSdk();
 
     const [zoraProfile, memberOverview] = await Promise.all([
       getProfile({ identifier: address }).catch(() => null),

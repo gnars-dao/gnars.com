@@ -1,10 +1,11 @@
 import { unstable_cache } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
-import { getCoins, setApiKey } from "@zoralabs/coins-sdk";
+import { getCoins } from "@zoralabs/coins-sdk";
 import { formatUnits, getAddress, isAddress } from "viem";
 import { z } from "zod";
 import type { WalletToken } from "@/app/[locale]/swap/chains";
 import { isBelowMinimumZoraMarketCap } from "@/lib/zora-market-cap";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 
 const ALCHEMY_RPC_BASES: Record<string, string> = {
   "8453": "https://base-mainnet.g.alchemy.com/v2",
@@ -146,8 +147,7 @@ type ZoraCoinSummary = {
 
 const getCachedZoraBatch = unstable_cache(
   async (addresses: string[]) => {
-    const key = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-    if (key) setApiKey(key);
+    configureZoraServerSdk();
     const result = await getCoins(
       {
         coins: addresses.map((collectionAddress) => ({ chainId: 8453, collectionAddress })),

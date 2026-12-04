@@ -5,6 +5,7 @@ import { onchainToCoin, type ZoraCoinLike } from "@/app/[locale]/swap/coinCardMo
 import { IPFS_GATEWAYS, ipfsToHttp } from "@/lib/ipfs";
 import { readLimitedResponse } from "@/lib/read-limited-response";
 import { serverPublicClient } from "@/lib/rpc";
+import { getZoraServerApiKey } from "@/lib/zora-server-key";
 
 /**
  * GET /api/coins/meta?address=0x… — a Zora coin's metadata for the swap card.
@@ -64,7 +65,7 @@ const contractUriAbi = [
 ] as const;
 
 async function fromZora(address: string): Promise<ZoraCoinLike | null> {
-  const key = process.env.ZORA_API_KEY ?? process.env.NEXT_PUBLIC_ZORA_API_KEY;
+  const key = getZoraServerApiKey();
   const res = await fetch(`${ZORA_SDK}?address=${address}&chain=8453`, {
     headers: {
       accept: "application/json",

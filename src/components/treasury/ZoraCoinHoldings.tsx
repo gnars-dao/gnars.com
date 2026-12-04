@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { getProfileBalances, setApiKey, type GetProfileBalancesQuery } from "@zoralabs/coins-sdk";
+import { getProfileBalances, type GetProfileBalancesQuery } from "@zoralabs/coins-sdk";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 import { ZoraCoinHoldingsClient, type ZoraCoin } from "./ZoraCoinHoldingsClient";
 
 // SDK response types matching reference script
@@ -67,11 +68,7 @@ const loadZoraCoins = cache(async (treasuryAddress: string): Promise<ZoraCoin[]>
     throw new Error("Invalid treasury address");
   }
 
-  // Set API key if available (optional for read queries)
-  const apiKey = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-  if (apiKey) {
-    setApiKey(apiKey);
-  }
+  configureZoraServerSdk();
 
   try {
     // Query with proper parameters matching reference script

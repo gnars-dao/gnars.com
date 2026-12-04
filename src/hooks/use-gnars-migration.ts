@@ -12,12 +12,7 @@
  */
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import {
-  createTradeCall,
-  getProfileBalances,
-  setApiKey,
-  type TradeParameters,
-} from "@zoralabs/coins-sdk";
+import { createTradeCall, getProfileBalances, type TradeParameters } from "@zoralabs/coins-sdk";
 import { formatUnits, type Address } from "viem";
 import { GNARS_CREATOR_COIN, MIGRATE_WALLET_TOKENS_ENABLED, ZORA_TOKEN_BASE } from "@/lib/config";
 import { kyberQuoteToEth } from "@/lib/kyber-quote";
@@ -38,17 +33,6 @@ const ZORA = ZORA_TOKEN_BASE.toLowerCase();
  * also the upper bound on how much of the proceeds can stay loose in the wallet.
  */
 export const MIGRATION_SLIPPAGE = 0.05;
-
-let apiKeyReady = false;
-if (typeof window !== "undefined") {
-  const key = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-  if (key) {
-    setApiKey(key);
-    apiKeyReady = true;
-  } else {
-    console.error("[use-gnars-migration] Missing NEXT_PUBLIC_ZORA_API_KEY — quoting disabled");
-  }
-}
 
 // Zora coins use 18 decimals across the protocol.
 const ZORA_COIN_DECIMALS = 18;
@@ -132,7 +116,7 @@ export function buildRoute(coin: MigratableCoin): { kind: CoinKind; hops: RouteH
 export function useMigratableCoins(address: string | undefined) {
   const query = useQuery<MigratableCoin[]>({
     queryKey: ["migratable-coins", address?.toLowerCase()],
-    enabled: apiKeyReady && Boolean(address),
+    enabled: Boolean(address),
     staleTime: 60_000,
     queryFn: async () => {
       const resp = await getProfileBalances({
@@ -359,8 +343,7 @@ export function useCoinQuotes(
       queryKey: ["migration-quote", coin.address.toLowerCase(), coin.balance, sender, slippage],
       // A wallet token is quoted by the aggregator alone, so it does not need
       // Zora's API key; a Zora coin asks Zora first and does.
-      enabled:
-        (coin.source === "wallet" || apiKeyReady) && Boolean(sender) && BigInt(coin.balance) > 0n,
+      enabled: Boolean(sender) && BigInt(coin.balance) > 0n,
       staleTime: 30_000,
       retry: false,
       queryFn: async (): Promise<CoinQuote> => {

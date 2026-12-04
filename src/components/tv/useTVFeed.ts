@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getCoin, setApiKey } from "@zoralabs/coins-sdk";
+import { getCoin } from "@zoralabs/coins-sdk";
 import { ipfsToHttp } from "@/lib/ipfs";
 import type { CoinNode, TVItem } from "./types";
 import { FALLBACK_ITEMS, mapCoinToTVItem, PRELOAD_THRESHOLD } from "./utils";
@@ -142,10 +142,6 @@ export function useTVFeed({ priorityCoinAddress }: UseTVFeedOptions): UseTVFeedR
         setLoading(true);
         loadedCoinAddressesRef.current = new Set();
         setError(null);
-
-        if (process.env.NEXT_PUBLIC_ZORA_API_KEY) {
-          setApiKey(process.env.NEXT_PUBLIC_ZORA_API_KEY);
-        }
 
         console.log("[gnars-tv] Fetching feed from API...");
 

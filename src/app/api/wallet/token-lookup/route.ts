@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
-import { getCoin, setApiKey } from "@zoralabs/coins-sdk";
+import { getCoin } from "@zoralabs/coins-sdk";
 import { getAddress, isAddress } from "viem";
 import { z } from "zod";
 import { ipfsToHttp } from "@/lib/ipfs";
@@ -9,6 +9,7 @@ import {
   RequestSecurityError,
   requestSecurityResponse,
 } from "@/lib/server/request-security";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 
 const ALCHEMY_RPC_BASES: Record<string, string> = {
   "8453": "https://base-mainnet.g.alchemy.com/v2",
@@ -70,8 +71,7 @@ const getMetadata = unstable_cache(
 
 const getZoraToken = unstable_cache(
   async (address: string) => {
-    const key = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-    if (key) setApiKey(key);
+    configureZoraServerSdk();
     const response = await getCoin({ address: address as `0x${string}`, chain: 8453 }, {
       signal: AbortSignal.timeout(8000),
     } as NonNullable<Parameters<typeof getCoin>[1]>);

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FarcasterLookup } from "./farcaster";
 import {
   buildFarcasterSliceReport,
+  createResultCache,
   deriveDiscoveryState,
   deriveFarcasterSliceState,
   mergeSliceStates,
@@ -218,5 +219,114 @@ describe("mergeSliceStates", () => {
       status: "incomplete",
       unresolvedWallets: 3,
     });
+  });
+});
+
+describe("createResultCache — a failed result is not kept for 15 minutes", () => {
+  const OK_TTL = 15 * 60_000;
+  const FAILURE_TTL = 60_000;
+  type Result = { ok: boolean; n: number };
+
+  function setup() {
+    let t = 1_000_000;
+    const cache = createResultCache<Result>({
+      okTtlMs: OK_TTL,
+      failureTtlMs: FAILURE_TTL,
+      isComplete: (r) => r.ok,
+      now: () => t,
+    });
+    const advance = (ms: number) => {
+      t += ms;
+    };
+    const loadOnce = (value: Result) => vi.fn(async () => ({ value, fetchedAt: t }));
+    return { cache, advance, loadOnce };
+  }
+
+  it("keeps a complete result for 15 minutes", async () => {
+    const { cache, advance, loadOnce } = setup();
+    const load = loadOnce({ ok: true, n: 1 });
+
+    expect(await cache.get(load)).toEqual({
+      value: { ok: true, n: 1 },
+      staleSince: null,
+      source: "load",
+    });
+    advance(OK_TTL - 1_000);
+    expect((await cache.get(load)).source).toBe("memory");
+    expect(load).toHaveBeenCalledTimes(1);
+
+    advance(2_000);
+    await cache.get(load);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("holds a failed result for about 60 s, not 15 minutes", async () => {
+    const { cache, advance, loadOnce } = setup();
+    const failing = loadOnce({ ok: false, n: 0 });
+
+    const first = await cache.get(failing);
+    expect(first.value).toEqual({ ok: false, n: 0 });
+    expect(first.staleSince).toBeNull();
+
+    advance(FAILURE_TTL - 1_000);
+    await cache.get(failing);
+    expect(failing).toHaveBeenCalledTimes(1); // no call storm while the source is down
+
+    advance(2_000);
+    await cache.get(failing);
+    expect(failing).toHaveBeenCalledTimes(2); // retried after ~60 s, long before 15 min
+  });
+
+  it("serves the last complete result, marked stale, while the source fails", async () => {
+    const { cache, advance, loadOnce } = setup();
+    const good = loadOnce({ ok: true, n: 7 });
+    await cache.get(good);
+    const goodAt = (await good.mock.results[0].value).fetchedAt;
+
+    advance(OK_TTL + 1_000);
+    const failing = loadOnce({ ok: false, n: 0 });
+    const served = await cache.get(failing);
+    expect(served.value).toEqual({ ok: true, n: 7 });
+    expect(served.staleSince).toBe(goodAt);
+
+    advance(FAILURE_TTL + 1_000);
+    const recovered = loadOnce({ ok: true, n: 8 });
+    expect(await cache.get(recovered)).toMatchObject({
+      value: { ok: true, n: 8 },
+      staleSince: null,
+    });
+  });
+
+  it("treats a complete entry older than 15 minutes (failed revalidation) as stale", async () => {
+    const { cache, advance } = setup();
+    const old = { value: { ok: true, n: 3 }, fetchedAt: 0 };
+    advance(OK_TTL);
+    const load = vi.fn(async () => old);
+
+    expect(await cache.get(load)).toMatchObject({ value: { ok: true, n: 3 }, staleSince: 0 });
+    advance(FAILURE_TTL - 1_000);
+    await cache.get(load);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the last complete result when the load throws, and rethrows without one", async () => {
+    const { cache, advance, loadOnce } = setup();
+    const boom = vi.fn(async (): Promise<{ value: Result; fetchedAt: number }> => {
+      throw new Error("source down");
+    });
+    await expect(cache.get(boom)).rejects.toThrow("source down");
+
+    await cache.get(loadOnce({ ok: true, n: 2 }));
+    advance(OK_TTL + 1_000);
+    const served = await cache.get(boom);
+    expect(served.value).toEqual({ ok: true, n: 2 });
+    expect(served.staleSince).not.toBeNull();
+  });
+
+  it("shares one in-flight load between concurrent callers", async () => {
+    const { cache, loadOnce } = setup();
+    const load = loadOnce({ ok: true, n: 1 });
+    await Promise.all([cache.get(load), cache.get(load), cache.get(load)]);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

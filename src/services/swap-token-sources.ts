@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { getCoins, setApiKey } from "@zoralabs/coins-sdk";
+import { getCoins } from "@zoralabs/coins-sdk";
 import type { Address } from "viem";
 import {
   parseClankerTokenSource,
@@ -8,13 +8,13 @@ import {
   type SwapTokenSource,
   type SwapTokenSources,
 } from "@/lib/swap-token-sources";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 
 const PROVIDER_TIMEOUT_MS = 4000;
 const REQUEST_BUDGET_MS = 20_000;
 const cachedZora = unstable_cache(
   async (addresses: Address[]) => {
-    const key = process.env.NEXT_PUBLIC_ZORA_API_KEY;
-    if (key) setApiKey(key);
+    configureZoraServerSdk();
     const response = await getCoins(
       { coins: addresses.map((collectionAddress) => ({ collectionAddress, chainId: 8453 })) },
       { signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) } as NonNullable<

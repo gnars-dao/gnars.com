@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { getCoin, setApiKey } from "@zoralabs/coins-sdk";
+import { getCoin } from "@zoralabs/coins-sdk";
 import { GnarsTVFeed } from "@/components/tv/GnarsTVFeed";
 import { BASE_URL } from "@/lib/config";
 import { ipfsToHttp } from "@/lib/ipfs";
 import { TV_MINIAPP_EMBED_CONFIG } from "@/lib/miniapp-config";
+import { configureZoraServerSdk } from "@/lib/zora-server-key";
 
 export const revalidate = 300;
 
@@ -16,9 +17,7 @@ type Props = {
 // Helper to fetch coin metadata for OG tags
 async function getCoinMetadata(coinAddress: string) {
   try {
-    if (process.env.NEXT_PUBLIC_ZORA_API_KEY) {
-      setApiKey(process.env.NEXT_PUBLIC_ZORA_API_KEY);
-    }
+    configureZoraServerSdk();
 
     // Fetch the specific coin directly by address
     const response = await getCoin({
