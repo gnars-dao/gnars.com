@@ -70,7 +70,7 @@ describe("NFT metadata upload authorization", () => {
     expect(await response.json()).toEqual({ uri: `ipfs://${cid}` });
     expect(mocks.eligibility).toHaveBeenCalledExactlyOnceWith(wallet);
     const [url, options] = mocks.fetch.mock.calls[0];
-    expect(url).toBe("https://api.pinata.cloud/pinning/pinJSONToIPFS");
+    expect(url).toBe("https://pin.skatehive.app/pinning/pinJSONToIPFS");
     expect(options.headers.Authorization).toBe("Bearer private-pinata-token");
     expect(options.cache).toBe("no-store");
     expect(options.signal).toBeInstanceOf(AbortSignal);

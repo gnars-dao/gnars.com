@@ -8,6 +8,7 @@ import {
   verifyWalletAuthorization,
 } from "@/lib/server/request-security";
 import { getCommunityEligibility } from "@/services/marketplace-community";
+import { pinningApiUrl } from "@/lib/server/pinning";
 
 export async function POST(request: Request) {
   try {
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
     });
     const jwt = process.env.PINATA_JWT;
     if (!jwt) throw new RequestSecurityError(503, "Uploads are not configured.");
-    const response = await fetch("https://api.pinata.cloud/pinning/pinJSONToIPFS", {
+    const response = await fetch(`${pinningApiUrl()}/pinning/pinJSONToIPFS`, {
       method: "POST",
       headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -11,6 +11,7 @@ import {
   requestSecurityResponse,
   verifyWalletAuthorization,
 } from "@/lib/server/request-security";
+import { pinningUploadsUrl } from "@/lib/server/pinning";
 
 export async function POST(request: Request) {
   try {
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     });
     const pinataJWT = process.env.PINATA_JWT;
     if (!pinataJWT) throw new RequestSecurityError(503, "Uploads are not configured.");
-    const response = await fetch("https://uploads.pinata.cloud/v3/files/sign", {
+    const response = await fetch(`${pinningUploadsUrl()}/v3/files/sign`, {
       method: "POST",
       headers: { Authorization: `Bearer ${pinataJWT}`, "Content-Type": "application/json" },
       body: JSON.stringify({
