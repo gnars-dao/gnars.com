@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nftMetadataSchema } from "@/lib/create-nft";
+import { pinningApiUrl } from "@/lib/server/pinning";
 import {
   enforceRateLimit,
   readJsonBody,
@@ -8,7 +9,6 @@ import {
   verifyWalletAuthorization,
 } from "@/lib/server/request-security";
 import { getCommunityEligibility } from "@/services/marketplace-community";
-import { pinningApiUrl } from "@/lib/server/pinning";
 
 export async function POST(request: Request) {
   try {

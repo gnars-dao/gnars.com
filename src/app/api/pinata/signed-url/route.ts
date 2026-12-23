@@ -4,6 +4,7 @@ import {
   SIGNED_UPLOAD_SIZE_HEADROOM_BYTES,
   signedUploadExpirySeconds,
 } from "@/lib/pinata-policy";
+import { pinningUploadsUrl } from "@/lib/server/pinning";
 import {
   enforceRateLimit,
   readJsonBody,
@@ -11,7 +12,6 @@ import {
   requestSecurityResponse,
   verifyWalletAuthorization,
 } from "@/lib/server/request-security";
-import { pinningUploadsUrl } from "@/lib/server/pinning";
 
 export async function POST(request: Request) {
   try {
