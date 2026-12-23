@@ -803,7 +803,7 @@ describe("freshly minted community metadata", () => {
       animationUrl: null,
     });
   });
-  it("falls back to Pinata when the first trusted gateway fails", async () => {
+  it("falls back to SkateHive when the first trusted gateway fails", async () => {
     const fetch = mocks.fetch.getMockImplementation()!;
     mocks.fetch.mockImplementation(async (url, options) =>
       String(url).includes("magic.decentralized-content.com")
@@ -812,7 +812,7 @@ describe("freshly minted community metadata", () => {
     );
     expect((await getCommunityToken(collection, "12")).items[0].name).toBe("Gnarllie");
     expect(mocks.fetch).toHaveBeenCalledWith(
-      `https://gateway.pinata.cloud/ipfs/${cid}`,
+      `https://ipfs.skatehive.app/ipfs/${cid}`,
       expect.anything(),
     );
   });
@@ -834,17 +834,17 @@ describe("freshly minted community metadata", () => {
     expect(gateways[0][1].signal).not.toBe(gateways[1][1].signal);
     expect(gateways[1][1].signal.aborted).toBe(false);
   });
-  it("uses SkateHive when both preceding gateways fail", async () => {
+  it("uses Pinata when both preceding gateways fail", async () => {
     const fetch = mocks.fetch.getMockImplementation()!;
     mocks.fetch.mockImplementation(async (url, options) =>
       String(url).includes("magic.decentralized-content.com") ||
-      String(url).includes("gateway.pinata.cloud")
+      String(url).includes("ipfs.skatehive.app")
         ? new Response("unavailable", { status: 503 })
         : fetch(url, options),
     );
     expect((await getCommunityToken(collection, "12")).items[0].name).toBe("Gnarllie");
     expect(mocks.fetch).toHaveBeenCalledWith(
-      `https://ipfs.skatehive.app/ipfs/${cid}`,
+      `https://gateway.pinata.cloud/ipfs/${cid}`,
       expect.anything(),
     );
   });

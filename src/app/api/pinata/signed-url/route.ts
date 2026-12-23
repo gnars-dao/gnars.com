@@ -4,6 +4,7 @@ import {
   SIGNED_UPLOAD_SIZE_HEADROOM_BYTES,
   signedUploadExpirySeconds,
 } from "@/lib/pinata-policy";
+import { pinningUploadsUrl } from "@/lib/server/pinning";
 import {
   enforceRateLimit,
   readJsonBody,
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     });
     const pinataJWT = process.env.PINATA_JWT;
     if (!pinataJWT) throw new RequestSecurityError(503, "Uploads are not configured.");
-    const response = await fetch("https://uploads.pinata.cloud/v3/files/sign", {
+    const response = await fetch(`${pinningUploadsUrl()}/v3/files/sign`, {
       method: "POST",
       headers: { Authorization: `Bearer ${pinataJWT}`, "Content-Type": "application/json" },
       body: JSON.stringify({

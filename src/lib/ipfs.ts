@@ -2,19 +2,20 @@
 //
 // Gateways are ordered by how reliably they serve the media Gnars actually
 // shows. Droposals are Zora drops, so their media is pinned on Zora's own
-// content gateway → it leads. Pinata's public gateway is a strong, CORS-enabled
-// second. The SkateHive gateway only resolves CIDs pinned there, so it's the
-// last resort (harmless when it 403s — the chain moves on).
+// content gateway → it leads. The SkateHive gateway is second: Gnars uploads are
+// pinned on SkateHive's own IPFS node (every file Gnars ever pinned on Pinata
+// was copied there), and it answers a CID it doesn't hold with a fast 404, so
+// the chain moves on cheaply. Pinata's public gateway is the last resort.
 //
 // ipfs.io and dweb.link were intentionally removed: as of 2026 both return
 // 403/301 for Zora-hosted CIDs, which is exactly what broke droposal video on
 // the homepage TV (raw `ipfs://` URIs were being pointed at those dead gateways).
-// Both leading gateways send `Access-Control-Allow-Origin` and `Accept-Ranges`,
+// All three send `Access-Control-Allow-Origin` and `Accept-Ranges`,
 // which the WebGL <video> texture (crossOrigin="anonymous") and seeking need.
 export const IPFS_GATEWAYS = [
   "https://magic.decentralized-content.com/ipfs/",
-  "https://gateway.pinata.cloud/ipfs/",
   "https://ipfs.skatehive.app/ipfs/",
+  "https://gateway.pinata.cloud/ipfs/",
 ] as const;
 
 /** Extract the `<cid>/<path>` portion from an `ipfs://` URI or an existing `/ipfs/` gateway URL. */

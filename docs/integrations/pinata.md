@@ -1,15 +1,24 @@
 # Pinata IPFS Upload Integration
 
 Proposal banners, droposal media, propdate attachments, and bounty claim media upload
-directly from the browser to Pinata. File bytes do not pass through a Vercel Function.
+directly from the browser to the pinning service. File bytes do not pass through a Vercel Function.
+
+The pinning service is SkateHive's own IPFS node, through its Pinata-compatible API at
+`https://pin.skatehive.app` (the Pinata account was closed in December 2026; every file
+Gnars had pinned there was copied to that node first). It implements the same
+`/v3/files/sign`, `/v3/files` and `/pinning/pinJSONToIPFS` calls, so the code and the
+"pinata" names are unchanged.
 Uploads require a connected wallet and a signature authorizing the file metadata.
 
 ## Configuration
 
-- Set the server-only `PINATA_JWT` with permission to create upload URLs through
-  `https://uploads.pinata.cloud/v3/files/sign` (`org:files:write`). Never expose this JWT
-  through a `NEXT_PUBLIC_*` variable or client code.
-- Uploaded files use Pinata's public network. Stored references are `ipfs://{CID}`;
+- Set the server-only `PINATA_JWT` to a pin.skatehive.app token (scopes `pin`, `read`,
+  `keys`). Never expose this JWT through a `NEXT_PUBLIC_*` variable or client code.
+- `PINATA_API_URL` and `PINATA_UPLOADS_URL` are optional; both default to
+  `https://pin.skatehive.app` (see `src/lib/server/pinning.ts`). To point back at Pinata,
+  set `PINATA_API_URL=https://api.pinata.cloud` and
+  `PINATA_UPLOADS_URL=https://uploads.pinata.cloud`.
+- Uploaded files are public on IPFS. Stored references are `ipfs://{CID}`;
   the display gateway is `https://ipfs.skatehive.app/ipfs/{CID}`.
 - Production Vercel WAF limits `POST /api/pinata/signed-url` to **60 requests per hour
   per IP**. The rule was published and verified during the repository audit. Preserve

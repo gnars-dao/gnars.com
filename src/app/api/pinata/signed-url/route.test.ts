@@ -40,6 +40,7 @@ describe("signed upload route", () => {
   it("enforces a signed file-size and MIME limit at the upload provider", async () => {
     const response = await POST(request({ upload, authorization }));
     expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0][0]).toBe("https://pin.skatehive.app/v3/files/sign");
     const options = upstream.mock.calls[0][1];
     expect(JSON.parse(options.body)).toMatchObject({
       max_file_size: upload.size + SIGNED_UPLOAD_SIZE_HEADROOM_BYTES,
